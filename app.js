@@ -214,6 +214,3 @@ $$('[data-view-link]').forEach(item=>item.addEventListener('click',()=>showView(
 $('#channel-filter').addEventListener('change',()=>{populateCampaignFilter();render();});
 $('#reset-filters').addEventListener('click',()=>{['region-filter','language-filter','channel-filter','campaign-filter','course-filter'].forEach(id=>document.getElementById(id).value='all');populateCampaignFilter();$('#period-filter').value='all';render();showToast('Filters reset to the full sample');});
 $('#copy-talk-track').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#talk-track-text').textContent);showToast('Interview summary copied');}catch{showToast('Clipboard is unavailable in this browser');}});
-
-
-The focused UI element is 1 AXWebArea raw.githubusercontent.com/udipta14/nxtwave-student-growth-dashboard/refs/heads/main/app.js
