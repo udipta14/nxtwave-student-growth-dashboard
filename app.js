@@ -16,10 +16,10 @@ const languages = [
   {name:'Other', weight:.05, conv:.068}
 ];
 const channels = [
-  {name:'Organic', weight:.37, conv:1.12, cpl:110},
-  {name:'Paid Search', weight:.24, conv:1.08, cpl:980},
-  {name:'Paid Social', weight:.27, conv:.82, cpl:590},
-  {name:'Referral', weight:.12, conv:1.20, cpl:240}
+  {name:'Google', weight:.24, conv:1.08, cpl:980, campaigns:[{name:'Google - Brand Search',weight:.45,lift:1.10},{name:'Google - Course Search',weight:.35,lift:1.00},{name:'Google - Competitor Search',weight:.20,lift:.90}]},
+  {name:'Meta', weight:.27, conv:.82, cpl:590, campaigns:[{name:'Meta - Prospecting',weight:.55,lift:.90},{name:'Meta - Retargeting',weight:.30,lift:1.15},{name:'Meta - Lead Form',weight:.15,lift:.75}]},
+  {name:'Organic', weight:.37, conv:1.12, cpl:110, campaigns:[{name:'Organic - Direct & SEO',weight:1,lift:1}]},
+  {name:'Referral', weight:.12, conv:1.20, cpl:240, campaigns:[{name:'Referral - Student & Partner',weight:1,lift:1}]}
 ];
 const programs = [
   {name:'Full Stack', weight:.40, conv:1.02, fee:52000},
@@ -41,22 +41,24 @@ for(const cohort of cohorts){
   for(const region of regions){
     for(const language of languages){
       for(const channel of channels){
+      for(const campaign of channel.campaigns){
         for(const program of programs){
-          const share=region.weight*language.weight*channel.weight*program.weight;
+          const share=region.weight*language.weight*channel.weight*campaign.weight*program.weight;
           const leads=Math.max(1,Math.round(cohort.leads*share));
           const qualified=Math.round(leads*(.61+(channel.conv-1)*.07));
           const booked=Math.round(qualified*.56);
           const attended=Math.round(booked*.69);
-          const targetRate=baseConv*(language.conv/.075)*region.lift*channel.conv*program.conv;
+          const targetRate=baseConv*(language.conv/.075)*region.lift*channel.conv*campaign.lift*program.conv;
           const enrolled=Math.min(attended,Math.round(leads*targetRate));
           const paid=Math.round(enrolled*.83);
           const refunds=Math.round(paid*program.fee*.025);
           const revenue=Math.max(0,paid*program.fee-refunds);
           const spend=Math.round(leads*channel.cpl);
           const retentionBase=.80+(region.lift-1)*.22+(program.conv-1)*.08;
-          data.push({month:cohort.month,monthShort:cohort.short,region:region.name,language:language.name,channel:channel.name,program:program.name,leads,qualified,booked,attended,enrolled,paid,revenue,spend,active30:retentionBase+.08,active60:retentionBase-.01,active90:retentionBase-.10});
+          data.push({month:cohort.month,monthShort:cohort.short,region:region.name,language:language.name,channel:channel.name,campaign:campaign.name,program:program.name,leads,qualified,booked,attended,enrolled,paid,revenue,spend,active30:retentionBase+.08,active60:retentionBase-.01,active90:retentionBase-.10});
         }
       }
+    }
     }
   }
 }
@@ -74,13 +76,20 @@ const sum=(rows,key)=>rows.reduce((total,row)=>total+row[key],0);
 const ratio=(num,den)=>den?num/den:0;
 let toastTimer;
 
+function populateCampaignFilter(){
+  const channel=$('#channel-filter').value,select=$('#campaign-filter'),previous=select.value;
+  select.innerHTML='<option value="all">All campaigns</option>';
+  channels.filter(item=>channel==='all'||item.name===channel).flatMap(item=>item.campaigns.map(campaign=>campaign.name)).forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.appendChild(option);});
+  select.value=[...select.options].some(option=>option.value===previous)?previous:'all';
+}
 function populateFilters(){
   const maps=[['region-filter',regions.map(item=>item.name)],['language-filter',languages.map(item=>item.name)],['channel-filter',channels.map(item=>item.name)],['course-filter',programs.map(item=>item.name)]];
   maps.forEach(([id,values])=>{const select=document.getElementById(id);values.forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.appendChild(option);});});
+  populateCampaignFilter();
 }
 function selectedRows(){
-  const region=$('#region-filter').value,language=$('#language-filter').value,channel=$('#channel-filter').value,program=$('#course-filter').value,period=$('#period-filter').value;
-  let rows=data.filter(row=>(region==='all'||row.region===region)&&(language==='all'||row.language===language)&&(channel==='all'||row.channel===channel)&&(program==='all'||row.program===program));
+  const region=$('#region-filter').value,language=$('#language-filter').value,channel=$('#channel-filter').value,campaign=$('#campaign-filter').value,program=$('#course-filter').value,period=$('#period-filter').value;
+  let rows=data.filter(row=>(region==='all'||row.region===region)&&(language==='all'||row.language===language)&&(channel==='all'||row.channel===channel)&&(campaign==='all'||row.campaign===campaign)&&(program==='all'||row.program===program));
   if(period==='3')rows=rows.filter(row=>['Aug','Sep','Oct'].includes(row.monthShort));
   if(period==='1')rows=rows.filter(row=>row.monthShort==='Oct');
   return rows;
@@ -201,6 +210,10 @@ populateFilters();
 render();
 $$('.nav-link').forEach(item=>item.addEventListener('click',()=>showView(item.dataset.view)));
 $$('[data-view-link]').forEach(item=>item.addEventListener('click',()=>showView(item.dataset.viewLink)));
-['period-filter','region-filter','language-filter','channel-filter','course-filter'].forEach(id=>document.getElementById(id).addEventListener('change',render));
-$('#reset-filters').addEventListener('click',()=>{['region-filter','language-filter','channel-filter','course-filter'].forEach(id=>document.getElementById(id).value='all');$('#period-filter').value='all';render();showToast('Filters reset to the full sample');});
+['period-filter','region-filter','language-filter','campaign-filter','course-filter'].forEach(id=>document.getElementById(id).addEventListener('change',render));
+$('#channel-filter').addEventListener('change',()=>{populateCampaignFilter();render();});
+$('#reset-filters').addEventListener('click',()=>{['region-filter','language-filter','channel-filter','campaign-filter','course-filter'].forEach(id=>document.getElementById(id).value='all');populateCampaignFilter();$('#period-filter').value='all';render();showToast('Filters reset to the full sample');});
 $('#copy-talk-track').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#talk-track-text').textContent);showToast('Interview summary copied');}catch{showToast('Clipboard is unavailable in this browser');}});
+
+
+The focused UI element is 1 AXWebArea raw.githubusercontent.com/udipta14/nxtwave-student-growth-dashboard/refs/heads/main/app.js
